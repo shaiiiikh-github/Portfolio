@@ -143,23 +143,14 @@ The site features dynamic theme switching between **iOS Dark Mode** (default) an
 * Visitor Counter: Queries live visitor badge endpoint (`https://api.visitorbadge.io/api/visitors?path=shaiiiikh-github.portfolio`). Uses a single, transparent fetch without session gating or hardcoded baselines. Falls back cleanly to "Unavailable" on network/adblock failure.
 * Back-to-Top Button (`#backToTopBtn`): Floating circular glass button located above the bottom tab bar on mobile (`bottom: calc(env(safe-area-inset-bottom) + 74px)`) and bottom-right on desktop. Appears after scrolling 300px.
 
-### 4.8 Spotify Glass Mini Player (Hybrid Last.fm + Lanyard Engine)
-* Markup: `#spotify-widget` located in the hero card with `#spotify-art`, `#spotify-status-label`, `#spotify-time-tag`, `#spotify-title`, `#spotify-artist`, `#spotify-ambient-glow`, and animated sound equalizer bars (`#spotify-eq`). Configured with `role="region"` and `aria-live="polite"`.
-* Visual Style: Modern frosted glass mini player with dynamic ambient backdrop reflection, live animated equalizer, status indicator dot (pulsing green for live, amber for recent), and relative time indicator (`• 15m ago`, `• 2h ago`, `• Yesterday`).
-* Hybrid Dual Engine:
-  1. **Primary Global Scrobbler (Last.fm):** When `SPOTIFY_CONFIG.lastFmUsername` is configured, it connects to Last.fm public API (`user.getrecenttracks`). This captures exact listening history and exact playback timestamps across all devices (phone, desktop, web, console, car) even if Discord is completely offline or closed.
-  2. **Real-Time Presence (Lanyard Gateway):** Reads Discord Spotify Rich Presence via `https://api.lanyard.rest/v1/users/{discordUserId}`. String type is strictly preserved for Discord snowflakes (`typeof discordUserId === "string"`).
-  3. **Client Cache Persistence (`localStorage`):** Whenever a track is played, it is cached in `localStorage` under `portfolio_spotify_last_played_v2` with `Date.now()`. When music stops or the browser is reloaded, the widget displays the actual last played song with a dynamic relative time badge.
-* State Machine:
-  - **Loading:** Displays "Connecting to Spotify..." on initial mount.
-  - **Now Playing / Live:** Displays glowing green indicator, animated 4-bar equalizer, song title, comma-separated artist list (`formatArtists`), and album cover.
-  - **Recently Played:** Displays "Recently Played" with computed relative time tag (`• 12m ago`, `• Yesterday`), song title, artist, and cover art.
-  - **Error / Offline:** Gracefully falls back to cached track or clean offline state without breaking UI or throwing unhandled exceptions.
-* Lifecycle & Resilience:
-  - Polling interval: 20 seconds using a single timer.
-  - Lifecycle management: Automatically pauses polling via `document.addEventListener("visibilitychange")` when the tab is hidden or backgrounded, eliminating unnecessary background network traffic.
-  - AbortController: 8-second request timeout guards against slow networks or hanging requests.
-  - Accessibility & Touch: Guarantees a minimum touch target height >= 44px (`min-height: 80px`). Disables animation when `prefers-reduced-motion` is active. Zero overlap with floating tab bar, toast, or back-to-top button.
+### 4.8 Spotify Glass Mini Player (Cloudflare Worker + `spotify-live.js`)
+* The Spotify widget is powered by a Cloudflare Worker proxy (`spotify-live/worker.js`) and [`spotify-live.js`](spotify-live.js) — see [`spotify-live/SETUP.md`](spotify-live/SETUP.md) for deployment and secrets setup.
+* Markup: `#spotify-widget` located in the hero card with `#spotify-art`, `#spotify-status-indicator`, `#spotify-status-label`, `#spotify-time-tag`, `#spotify-title` (`<a>`), `#spotify-artist`, `#spotify-ambient-glow`, and animated sound equalizer bars (`#spotify-eq`). Configured with `role="region"` and `aria-live="polite"`.
+* Progress Bar & Visual State: `spotify-live.js` injects `.sp-progress` under `#spotify-artist` and toggles `.playing` / `.recent` classes cleanly against the existing glass styles in `style.css` (`paused` reuses `.recent` dot styling with `"Paused"` label).
+* Worker & Caching:
+  - Worker exposes `GET /now-playing` (with `ALLOWED_ORIGINS` CORS enforcement and short in-memory TTLs) returning `{ state, track, progressMs, durationMs, playedAt, serverTime }`.
+  - Frontend caches the latest track in `localStorage` under `portfolio_spotify_last_played_v3` and falls back to `FEATURED` (`Starboy`) after `loadingMaxMs` (`9000ms`) or consecutive failures.
+  - Lifecycle: Pauses polling and 1s progress ticks when `document.hidden` is true (`visibilitychange`) and resumes on focus or `online`.
 
 ### 4.9 GitHub Activity (Contribution Graph)
 * **Markup & IDs:** `<section id="github-activity">` positioned immediately after `#projects` and before `#timeline`. Contains `#github-card`, `#gh-summary-title`, `#gh-sr-summary`, `#gh-skeleton`, `#gh-scroll-container`, `#gh-months-row`, `#gh-grid`, `#gh-card-footer`, `#gh-fallback-container`, and floating `#gh-tooltip`.

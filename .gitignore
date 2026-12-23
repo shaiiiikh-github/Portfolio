@@ -15,3 +15,10 @@ __pycache__/
 # OS metadata
 .DS_Store
 Thumbs.db
+
+# Secrets, local Worker state & Node dependencies
+.dev.vars
+.env
+*.env
+node_modules/
+.wrangler/
